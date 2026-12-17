@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CacheLab · Page replacement simulator</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0 auto; max-width:1080px; padding:32px 5%; background:#f4f6fa; color:#17244a; font:16px/1.5 system-ui}
+header, form, article, summary {display:flex; align-items:center; gap:16px}
+header {font-size:21px; font-weight:750; letter-spacing:-1px}
+i {background:#5943da; color:white; border-radius:10px; padding:4px 10px; font-style:normal}
+h1 {font-size:clamp(30px,5vw,46px); letter-spacing:-.05em; line-height:1.1; margin:38px 0 8px}
+p, small {color:#53617d; margin:0 0 20px}
+form, section, details {border:1px solid #dce1eb; border-radius:16px; background:white; padding:20px}
+form {align-items:end; flex-wrap:wrap}
+label, summary {font-weight:650; font-size:14px}
+label:first-child {flex:1 1 300px; min-width:0}
+input, select, button {display:block; width:100%; padding:12px; margin-top:6px; border:1px solid #ccd3e3; border-radius:9px; background:white; font:16px monospace; color:inherit}
+button {width:auto; background:#533ed5; color:white; font:600 16px system-ui; cursor:pointer; border:0; padding:12px 22px}
+button:hover {background:#3926b1}
+aside {margin:12px 0 28px; font-size:14px}
+a {color:#5038cf}
+main {display:grid; grid-template-columns:repeat(3,1fr); gap:14px}
+article {justify-content:space-between; font-size:20px}
+strong {display:block; font-size:32px; letter-spacing:-1px}
+.track {background:#eceefa; border-radius:5px; margin:10px 0; overflow:hidden}
+.bar {height:7px; background:#6652df}
+details {margin:10px 0; overflow:auto}
+summary {cursor:pointer; justify-content:space-between}
+summary:after {content:"+"; font-size:20px}
+details[open] summary:after {content:"−"}
+table {width:100%; text-align:left; font-size:14px; border-collapse:collapse; white-space:nowrap}
+td, th {padding:9px; border-bottom:1px solid #edf0f6}
+code {display:inline-block; text-align:center; min-width:32px; background:#efedff; color:#4732af; padding:4px; border-radius:5px}
+.hit {color:#08715a}
+.miss, [role=alert] {color:#a34120}
+@media(max-width:700px){main {grid-template-columns:1fr} section {padding:12px} strong {font-size:23px} details {padding:12px}}
+</style>
+<header><i>▥</i> CacheLab</header>
+<h1>Which pages stay in memory?</h1>
+<p>Replay the same requests across three cache policies. Higher hit rates mean fewer misses.</p>
+<form>
+<label>Page requests<input name="pages" value="{{ raw }}" maxlength="500" required></label>
+<label>Capacity<select name="size">
+{% for n in range(1,9) %}<option value="{{ n }}" {% if size == n|string %}selected{% endif %}>{{ n }}</option>{% endfor %}
+</select></label>
+<button>Run simulation</button>
+</form>
+<aside>Try Belady’s anomaly. Compare FIFO misses with <a href="/?size=3">3 slots</a> and <a href="/?size=4">4 slots</a> using the example sequence.</aside>
+{% if error %}<p role="alert">{{ error }}</p>{% else %}
+<main>
+{% for name, r in results.items() %}
+<section>
+<article><b>{{ name }}</b><strong>{{ r.rate }}%</strong></article>
+<small>{{ policies[name] }} · hit rate</small>
+<div class="track"><div class="bar" style="width:{{ r.rate }}%"></div></div>
+<span class="hit">{{ r.hits }} hits</span> &nbsp;·&nbsp; <span class="miss">{{ r.misses }} misses</span>
+</section>
+{% endfor %}
+</main>
+<h2>Request history</h2>
+<p>FIFO shows oldest arrivals first. LRU and LFU show least recent first. LFU uses recency to break frequency ties.</p>
+{% for name, r in results.items() %}
+<details {% if loop.first %}open{% endif %}>
+<summary>{{ name }} · {{ r.steps|length }} requests</summary>
+<table>
+<tr><th>Step</th><th>Page</th><th>Cache after request</th><th>Result</th><th>Evicted</th></tr>
+{% for s in r.steps %}
+<tr><td>{{ loop.index }}</td><td>{{ s.page }}</td>
+<td>{% for page in s.slots %}<code>{{ page }}</code> {% endfor %}</td>
+<td class="{{ 'hit' if s.hit else 'miss' }}">{{ 'Hit' if s.hit else 'Miss' }}</td>
+<td>{{ s.evicted if s.evicted != none else '—' }}</td></tr>
+{% endfor %}
+</table>
+</details>
+{% endfor %}
+{% endif %}
+</html>
